@@ -41,7 +41,7 @@ header{padding-block:22px 22px}
 #msg{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--card)}
 .old{color:var(--warn)}.tag.old{border-color:var(--warn)}
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:16px;background:var(--ink);color:var(--bg);z-index:10}
-#toast p{flex:1}#toast button{background:var(--pink);color:#fff}
+#toast[hidden]{display:none}#toast p{flex:1}#toast button{background:var(--pink);color:#fff}
 </style>
 <header class="in">
   <div class="top"><h1>Portfolio</h1><button id="gear" type="button">Settings</button></div>
