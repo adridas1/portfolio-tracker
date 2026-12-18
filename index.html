@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portfolio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Portfolio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#06222e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#fff,#0c3040);--ink:light-dark(#06222e,#e8f6fb);--soft:light-dark(#3d5a66,#9dbcc8);--line:light-dark(#c2dde7,#1d4a5c);--pink:#ff2e7e;--up:light-dark(#0f7a45,#5fe0a0);--down:light-dark(#c2185b,#ff7aa8)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,p{margin:0}h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif}
+.in{max-width:720px;margin:0 auto;padding-inline:18px}
+.num{font-variant-numeric:tabular-nums}.soft{color:var(--soft)}.small{font-size:14px}.up{color:var(--up)}.down{color:var(--down)}
+button{font:inherit;min-height:44px;border-radius:22px;padding:0 18px;border:0;cursor:pointer;font-weight:600;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,li:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding-block:22px 22px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top h1{font-size:17px;font-weight:500}
+#gear{background:transparent;border:1px solid var(--line);padding:0 14px;font-size:14px}
+#total{font-size:clamp(42px,13vw,60px);font-weight:700;line-height:1.05;letter-spacing:-.02em;margin-top:8px}
+#pl{font-size:20px;font-weight:700;margin-top:6px}
+#day{margin-top:2px}
+#bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+#refresh{background:var(--pink);color:#fff}
+#refresh[disabled]{opacity:.6}
+#status{flex:1 1 14em}
+#msg{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--card)}
+</style>
+<header class="in">
+  <div class="top"><h1>Portfolio</h1><button id="gear" type="button">Settings</button></div>
+  <p id="total" class="big num">0 kr</p>
+  <p id="pl" class="num"></p>
+  <p id="day" class="num soft"></p>
+  <div id="bar"><button id="refresh" type="button">Refresh prices</button><p id="status" class="soft small"></p></div>
+  <p id="msg" class="small" hidden></p>
+</header>
+<style>
+section{padding-block:26px;border-top:1px solid var(--line)}
+h2{font-size:22px;line-height:1.2;margin-bottom:6px}
+#plbars{margin-top:14px}
+.pb{display:grid;grid-template-columns:6.5em minmax(0,1fr) minmax(0,1fr) 6.5em;align-items:center;gap:8px;padding:6px 0}
+.pb .l{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb .neg,.pb .pos{height:16px;display:flex}.pb .neg{justify-content:flex-end;border-right:2px solid var(--ink)}
+.pb .neg i{background:var(--down);border-radius:8px 0 0 8px}.pb .pos i{background:var(--up);border-radius:0 8px 8px 0}
+.pb .v{text-align:right;font-size:14px}
+#rows{list-style:none;margin:12px 0 0;padding:0}
+#rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:14px 16px;background:var(--card);border-radius:14px;margin-bottom:8px;cursor:pointer}
+#rows b{font-weight:600}#rows .r{text-align:right}
+.tag{font-size:12px;padding:1px 7px;border-radius:8px;border:1px solid var(--line);margin-left:4px}
+#add{background:var(--ink);color:var(--bg);margin-top:6px}
+#empty{padding:16px;background:var(--card);border-radius:14px;margin-top:12px}
+</style>
+<main class="in">
+<section id="plsec"><h2>Gain or loss by holding</h2><p class="soft small">Value now against what you paid, in kroner.</p><div id="plbars"></div><p id="nocost" class="soft small" style="margin-top:10px"></p></section>
+<section><h2>Holdings</h2><p class="soft small">Tap a holding to edit it.</p>
+<p id="empty" hidden>No holdings yet. Add one below, or paste a backup under Settings → Import.</p>
+<ul id="rows"></ul><button id="add" type="button">Add holding</button></section>
+</main>
+<style>
+dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);padding:22px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow:auto}
+dialog::backdrop{background:#06222e99}
+dialog h2{margin-bottom:10px}
+label{display:block;font-size:14px;font-weight:600;margin-top:12px}
+input,select,textarea{display:block;width:100%;font:16px Inter,system-ui,sans-serif;min-height:44px;margin-top:4px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:110px;font-size:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.save{background:var(--pink);color:#fff}.ghost{background:transparent;border:1px solid var(--line)}
+.warn{background:transparent;color:var(--down)}
+#hDel{margin-left:auto}
+.hint{font-weight:400;color:var(--soft)}
+footer{padding-block:20px 44px}
+</style>
+<dialog id="hDlg"><form id="hForm">
+  <h2 id="hTitle">Holding</h2>
+  <label>Name<input id="hName" required autocomplete="off"></label>
+  <div class="two"><label>Shares<input id="hN" type="number" step="any" min="0" required inputmode="decimal"></label>
+  <label>Currency<select id="hCur"><option>USD</option><option>EUR</option><option>DKK</option><option>GBP</option><option>SEK</option><option>NOK</option></select></label></div>
+  <label>Total paid in kr <span class="hint">incl. fees, for P/L</span><input id="hPaid" type="number" step="any" min="0" inputmode="decimal"></label>
+  <label>Price symbol <span class="hint">US ticker for auto prices (e.g. NVDA, BRK.B). Leave empty to set the price by hand</span><input id="hSym" autocomplete="off" autocapitalize="characters"></label>
+  <label>Price now <span class="hint">in its currency</span><input id="hPrice" type="number" step="any" min="0" inputmode="decimal"></label>
+  <div class="acts"><button class="save" type="submit">Save</button><button class="ghost" type="button" id="hCancel">Cancel</button><button class="warn" type="button" id="hDel">Delete</button></div>
+</form></dialog>
+<dialog id="sDlg"><form id="sForm">
+  <h2>Settings</h2>
+  <label>Cash in kr<input id="sCash" type="number" step="any" min="0" inputmode="decimal"></label>
+  <label>Finnhub API key <span class="hint">free at finnhub.io, stays on this phone</span><input id="sKey" autocomplete="off" spellcheck="false"></label>
+  <div class="acts"><button class="save" type="submit">Save</button><button class="ghost" type="button" id="sCancel">Close</button></div>
+  <h2 style="margin-top:26px">Backup</h2>
+  <p class="soft small">Your data lives only on this phone. Copy a backup now and then.</p>
+  <div class="acts" style="margin-top:10px"><button class="ghost" type="button" id="sExport">Copy backup</button></div>
+  <label>Import a backup <span class="hint">replaces everything here</span><textarea id="sImport" spellcheck="false"></textarea></label>
+  <div class="acts"><button class="ghost" type="button" id="sDoImport">Import</button><button class="warn" type="button" id="sWipe">Erase all</button></div>
+</form></dialog>
+<footer class="in soft small"><p>US prices from Finnhub, exchange rates from the ECB via Frankfurter. Prices may be delayed. Not financial advice.</p></footer>
+<script>
+{
+const $=i=>document.getElementById(i);
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const n=(v,d=0)=>new Intl.NumberFormat('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+const sign=(v,d=0)=>{const r=+v.toFixed(d);return(r>0?'+':r<0?'−':'')+n(Math.abs(r),d)};
+const tone=v=>v>0?'up':v<0?'down':'soft';
+const stamp=t=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(t));
+const short=t=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(new Date(t));
+const ok=v=>typeof v==='number'&&isFinite(v)&&v>0;
+const msg=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+// ---- storage (this phone only) ----
+const KEY='portfolio.v1';
+const blank=()=>({holdings:[],cash:0,fx:{DKK:1},updated:null,key:''});
+let S=blank();
+try{const raw=localStorage.getItem(KEY);if(raw)S={...blank(),...JSON.parse(raw)}}catch(e){msg('Could not read saved data on this phone.')}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg('Could not save on this phone: '+e.message)}};
+const clean=d=>{ // validates an import
+  if(!d||!Array.isArray(d.holdings))throw new Error('Not a portfolio backup');
+  const num=v=>ok(+v)?+v:null;
+  return{...blank(),cash:+d.cash>=0?+d.cash:0,fx:{DKK:1,...(d.fx||{})},updated:d.updated||null,key:typeof d.key==='string'?d.key:S.key,
+    holdings:d.holdings.map(h=>({id:String(h.id||uid()),name:String(h.name||'?').slice(0,40),cur:String(h.cur||'USD').toUpperCase().slice(0,3),n:+h.n||0,
+      paid:num(h.paid),sym:h.sym?String(h.sym).toUpperCase().slice(0,15):'',price:num(h.price),prev:num(h.prev),priceAt:h.priceAt||null}))};
+};
+
+// ---- maths ----
+const rate=c=>c==='DKK'?1:(ok(S.fx[c])?S.fx[c]:null);
+const calc=h=>{const f=rate(h.cur),value=ok(h.price)&&f?h.n*h.price*f:null,was=ok(h.prev)&&f?h.n*h.prev*f:null;
+  return{...h,value,was,pl:value!=null&&ok(h.paid)?value-h.paid:null}};
+
+const render=()=>{
+  const all=S.holdings.map(calc).sort((a,b)=>(b.value||0)-(a.value||0));
+  const held=all.reduce((a,h)=>a+(h.value||0),0),cash=+S.cash||0,total=held+cash;
+  $('total').textContent=n(total)+' kr';
+  const costed=all.filter(h=>h.pl!=null),paid=costed.reduce((a,h)=>a+h.paid,0),pl=costed.reduce((a,h)=>a+h.pl,0);
+  $('pl').className='num '+(costed.length?tone(pl):'soft');
+  $('pl').textContent=costed.length?sign(pl)+' kr ('+sign(pl/paid*100,1)+'%) total '+(pl<0?'loss':'gain'):(all.length?'Add what you paid to see gain or loss':'');
+  const dd=all.filter(h=>h.was!=null&&h.value!=null),dv=dd.reduce((a,h)=>a+h.value-h.was,0),dw=dd.reduce((a,h)=>a+h.was,0);
+  $('day').textContent=dd.length&&dw?sign(dv)+' kr ('+sign(dv/dw*100,1)+'%) last trading day, auto-priced holdings':'';
+  $('status').textContent=S.updated?'Refreshed '+stamp(S.updated):(S.key?'Not refreshed yet':'Add a free Finnhub key in Settings for auto prices');
+  $('plsec').hidden=!all.length;$('empty').hidden=!!all.length;
+  $('plbars').textContent='';
+  const max=Math.max(1,...costed.map(h=>Math.abs(h.pl)));
+  costed.slice().sort((a,b)=>b.pl-a.pl).forEach(h=>{const r=el('div',null,'pb'),ng=el('div',null,'neg'),ps=el('div',null,'pos'),b=el('i');
+    b.style.width=Math.abs(h.pl)/max*100+'%';(h.pl<0?ng:ps).append(b);r.append(el('span',h.name,'l'),ng,ps,el('span',sign(h.pl)+' kr','v num '+tone(h.pl)));$('plbars').append(r)});
+  const miss=all.filter(h=>h.pl==null).map(h=>h.name);
+  $('nocost').textContent=miss.length?'No purchase cost yet for '+miss.join(', ')+'.':'';
+  $('rows').textContent='';
+  all.forEach(h=>{const li=el('li');li.tabIndex=0;
+    const day=h.was!=null&&h.value!=null?(h.value/h.was-1)*100:null;
+    const t=el('b',h.name);if(!h.sym)t.append(el('span','manual','tag soft'));
+    const sub=el('span',n(h.n,h.n%1?2:0)+' × '+(ok(h.price)?n(h.price,2)+' '+h.cur:'no price')+(h.priceAt?' · '+short(h.priceAt):'')+(day!=null?' · ':''),'soft small num');
+    if(day!=null)sub.append(el('span',sign(day,1)+'%',tone(day)));
+    li.append(t,el('span',h.value!=null?n(h.value)+' kr':'—','r num'),sub,el('span',h.pl!=null?sign(h.pl)+' kr ('+sign(h.pl/h.paid*100,1)+'%)':'Add cost','r small num '+(h.pl!=null?tone(h.pl):'soft')));
+    const open=()=>openH(h.id);li.onclick=open;li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};$('rows').append(li)});
+  if(all.length||cash){const li=el('li');li.tabIndex=0;li.append(el('b','Cash'),el('span',n(cash)+' kr','r num'),el('span',total?n(cash/total*100,1)+'% of the total':'','soft small num'));
+    li.onclick=openS;li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openS()}};$('rows').append(li)}
+};
+
+// ---- holding editor ----
+let editing=null;
+const openH=id=>{const h=S.holdings.find(x=>x.id===id);editing=h||null;$('hTitle').textContent=h?'Edit '+h.name:'Add holding';
+  $('hName').value=h?h.name:'';$('hN').value=h?h.n:'';$('hCur').value=h?h.cur:'USD';$('hPaid').value=h&&ok(h.paid)?h.paid:'';
+  $('hSym').value=h?h.sym:'';$('hPrice').value=h&&ok(h.price)?h.price:'';$('hDel').hidden=!h;$('hDel').textContent='Delete';$('hDlg').showModal()};
+$('add').onclick=()=>openH(null);$('hCancel').onclick=()=>$('hDlg').close();
+$('hForm').onsubmit=e=>{e.preventDefault();
+  const price=parseFloat($('hPrice').value),paid=parseFloat($('hPaid').value),o=editing||{id:uid()};
+  const changed=ok(price)&&price!==o.price;
+  const h={...o,name:$('hName').value.trim(),n:parseFloat($('hN').value)||0,cur:$('hCur').value,paid:ok(paid)?paid:null,sym:$('hSym').value.trim().toUpperCase(),
+    price:ok(price)?price:(o.price??null),prev:changed?null:(o.prev??null),priceAt:changed?new Date().toISOString():(o.priceAt??null)};
+  S.holdings=editing?S.holdings.map(x=>x.id===h.id?h:x):[...S.holdings,h];save();render();$('hDlg').close()};
+$('hDel').onclick=()=>{if($('hDel').textContent==='Delete'){$('hDel').textContent='Tap again to delete';return}
+  S.holdings=S.holdings.filter(x=>x.id!==editing.id);save();render();$('hDlg').close()};
+
+// ---- settings ----
+const openS=()=>{$('sCash').value=+S.cash||0;$('sKey').value=S.key||'';$('sImport').value='';$('sWipe').textContent='Erase all';$('sDlg').showModal()};
+$('gear').onclick=openS;$('sCancel').onclick=()=>$('sDlg').close();
+$('sForm').onsubmit=e=>{e.preventDefault();const c=parseFloat($('sCash').value);S.cash=c>=0?c:0;S.key=$('sKey').value.trim();save();render();$('sDlg').close()};
+$('sExport').onclick=async()=>{const {key,...rest}=S;try{await navigator.clipboard.writeText(JSON.stringify(rest));$('sExport').textContent='Copied (without your key)'}catch(e){$('sImport').value=JSON.stringify(rest);$('sExport').textContent='Copy it from the box below'}};
+$('sDoImport').onclick=()=>{try{S=clean(JSON.parse($('sImport').value));save();render();$('sDlg').close();msg('Backup imported.')}catch(e){$('sDoImport').textContent='That isn\'t a valid backup'}};
+$('sWipe').onclick=()=>{if($('sWipe').textContent==='Erase all'){$('sWipe').textContent='Tap again to erase everything';return}S=blank();save();render();$('sDlg').close()};
+
+// ---- prices ----
+const getJSON=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===429?'rate limit':r.status===401||r.status===403?'key refused':'HTTP '+r.status);return r.json()};
+$('refresh').onclick=async()=>{
+  if(!navigator.onLine)return msg('You are offline.');
+  $('refresh').disabled=true;$('refresh').textContent='Refreshing…';msg('');
+  const skipped=[];let done=0;
+  try{
+    const curs=[...new Set(S.holdings.map(h=>h.cur).filter(c=>c!=='DKK'))];
+    if(curs.length){
+      let fx=null;
+      for(const base of ['https://api.frankfurter.dev/v1/latest','https://api.frankfurter.app/latest']){
+        try{fx=await getJSON(base+'?from=DKK&to='+curs.join(','));break}catch(e){}}
+      if(fx&&fx.rates)for(const c of curs){const r=fx.rates[c];if(ok(r))S.fx[c]=1/r}else skipped.push('exchange rates');
+    }
+    const auto=S.holdings.filter(h=>h.sym);
+    if(auto.length&&!S.key)skipped.push('auto prices (no Finnhub key in Settings)');
+    else for(const h of auto){
+      try{const q=await getJSON('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(h.sym)+'&token='+encodeURIComponent(S.key));
+        if(!ok(q.c)){skipped.push(h.name);continue}
+        if(ok(h.price)&&(q.c>h.price*3||q.c<h.price/3)){skipped.push(h.name+' (price looked wrong)');continue}
+        h.price=q.c;h.prev=ok(q.pc)?q.pc:null;h.priceAt=q.t?new Date(q.t*1000).toISOString():new Date().toISOString();done++}
+      catch(e){skipped.push(h.name+(e.message==='key refused'?' (key refused)':''));if(e.message==='key refused'||e.message==='rate limit')break}
+    }
+    S.updated=new Date().toISOString();save();render();
+    const manual=S.holdings.filter(h=>!h.sym).map(h=>h.name);
+    msg([skipped.length?'Could not update: '+skipped.join(', ')+'.':'',manual.length?'Set by hand: '+manual.join(', ')+'.':''].filter(Boolean).join(' '));
+  }catch(e){msg('Refresh failed: '+e.message)}
+  finally{$('refresh').disabled=false;$('refresh').textContent='Refresh prices'}
+};
+
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
