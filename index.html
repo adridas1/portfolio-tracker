@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#fff,#0c3040);--ink:light-dark(#06222e,#e8f6fb);--soft:light-dark(#3d5a66,#9dbcc8);--line:light-dark(#c2dde7,#1d4a5c);--pink:#ff2e7e;--up:light-dark(#0f7a45,#5fe0a0);--down:light-dark(#c2185b,#ff7aa8)}
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#fff,#0c3040);--ink:light-dark(#06222e,#e8f6fb);--soft:light-dark(#3d5a66,#9dbcc8);--line:light-dark(#c2dde7,#1d4a5c);--pink:#ff2e7e;--up:light-dark(#0f7a45,#5fe0a0);--down:light-dark(#c2185b,#ff7aa8);--warn:light-dark(#b35c00,#ffb257)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -39,6 +39,9 @@ header{padding-block:22px 22px}
 #refresh[disabled]{opacity:.6}
 #status{flex:1 1 14em}
 #msg{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--card)}
+.old{color:var(--warn)}.tag.old{border-color:var(--warn)}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:16px;background:var(--ink);color:var(--bg);z-index:10}
+#toast p{flex:1}#toast button{background:var(--pink);color:#fff}
 </style>
 <header class="in">
   <div class="top"><h1>Portfolio</h1><button id="gear" type="button">Settings</button></div>
@@ -47,6 +50,7 @@ header{padding-block:22px 22px}
   <p id="day" class="num soft"></p>
   <div id="bar"><button id="refresh" type="button">Refresh prices</button><p id="status" class="soft small"></p></div>
   <p id="msg" class="small" hidden></p>
+  <div id="toast" role="status" hidden><p id="toastT"></p><button type="button" id="undo">Undo</button></div>
 </header>
 <style>
 section{padding-block:26px;border-top:1px solid var(--line)}
@@ -117,6 +121,8 @@ const sign=(v,d=0)=>{const r=+v.toFixed(d);return(r>0?'+':r<0?'−':'')+n(Math.a
 const tone=v=>v>0?'up':v<0?'down':'soft';
 const stamp=t=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(t));
 const short=t=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(new Date(t));
+const tradingDaysSince=t=>{let d=new Date(t),now=new Date(),k=0;d.setHours(12,0,0,0);now.setHours(12,0,0,0);while(d<now){d.setDate(d.getDate()+1);const w=d.getDay();if(w&&w<6)k++}return k};
+const isOld=t=>!!t&&tradingDaysSince(t)>2;
 const ok=v=>typeof v==='number'&&isFinite(v)&&v>0;
 const msg=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -137,7 +143,7 @@ const clean=d=>{ // validates an import
 
 // ---- maths ----
 const rate=c=>c==='DKK'?1:(ok(S.fx[c])?S.fx[c]:null);
-const calc=h=>{const f=rate(h.cur),value=ok(h.price)&&f?h.n*h.price*f:null,was=ok(h.prev)&&f?h.n*h.prev*f:null;
+const calc=h=>{const f=rate(h.cur),value=ok(h.price)&&f?h.n*h.price*f:null,fp=h.cur==='DKK'?1:(S.fxPrev&&ok(S.fxPrev[h.cur])?S.fxPrev[h.cur]:f),was=ok(h.prev)&&fp?h.n*h.prev*fp:null;
   return{...h,value,was,pl:value!=null&&ok(h.paid)?value-h.paid:null}};
 
 const render=()=>{
@@ -160,9 +166,10 @@ const render=()=>{
   $('rows').textContent='';
   all.forEach(h=>{const li=el('li');li.tabIndex=0;
     const day=h.was!=null&&h.value!=null?(h.value/h.was-1)*100:null;
-    const t=el('b',h.name);if(!h.sym)t.append(el('span','manual','tag soft'));
-    const sub=el('span',n(h.n,h.n%1?2:0)+' × '+(ok(h.price)?n(h.price,2)+' '+h.cur:'no price')+(h.priceAt?' · '+short(h.priceAt):'')+(day!=null?' · ':''),'soft small num');
-    if(day!=null)sub.append(el('span',sign(day,1)+'%',tone(day)));
+    const old=isOld(h.priceAt);const t=el('b',h.name);if(!h.sym)t.append(el('span','manual','tag soft'));if(old)t.append(el('span','old price','tag old'));
+    const sub=el('span',n(h.n,h.n%1?2:0)+' × '+(ok(h.price)?n(h.price,2)+' '+h.cur:'no price'),'soft small num');
+    if(h.priceAt){sub.append(' · ');sub.append(el('span',short(h.priceAt),old?'old':''))}
+    if(day!=null){sub.append(' · ');sub.append(el('span',sign(day,1)+'%',tone(day)))}
     li.append(t,el('span',h.value!=null?n(h.value)+' kr':'—','r num'),sub,el('span',h.pl!=null?sign(h.pl)+' kr ('+sign(h.pl/h.paid*100,1)+'%)':'Add cost','r small num '+(h.pl!=null?tone(h.pl):'soft')));
     const open=()=>openH(h.id);li.onclick=open;li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};$('rows').append(li)});
   if(all.length||cash){const li=el('li');li.tabIndex=0;li.append(el('b','Cash'),el('span',n(cash)+' kr','r num'),el('span',total?n(cash/total*100,1)+'% of the total':'','soft small num'));
@@ -182,7 +189,11 @@ $('hForm').onsubmit=e=>{e.preventDefault();
     price:ok(price)?price:(o.price??null),prev:changed?null:(o.prev??null),priceAt:changed?new Date().toISOString():(o.priceAt??null)};
   S.holdings=editing?S.holdings.map(x=>x.id===h.id?h:x):[...S.holdings,h];save();render();$('hDlg').close()};
 $('hDel').onclick=()=>{if($('hDel').textContent==='Delete'){$('hDel').textContent='Tap again to delete';return}
-  S.holdings=S.holdings.filter(x=>x.id!==editing.id);save();render();$('hDlg').close()};
+  const i=S.holdings.findIndex(x=>x.id===editing.id),gone=S.holdings[i];S.holdings.splice(i,1);save();render();$('hDlg').close();
+  toast(gone.name+' deleted',()=>{S.holdings.splice(Math.min(i,S.holdings.length),0,gone);save();render()})};
+let undoFn=null,toastTimer=0;
+const toast=(t,fn)=>{undoFn=fn;$('toastT').textContent=t;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('toast').hidden=true;undoFn=null},8000)};
+$('undo').onclick=()=>{if(undoFn)undoFn();undoFn=null;$('toast').hidden=true;clearTimeout(toastTimer)};
 
 // ---- settings ----
 const openS=()=>{$('sCash').value=+S.cash||0;$('sKey').value=S.key||'';$('sAv').value=S.avKey||'';$('sImport').value='';$('sWipe').textContent='Erase all';$('sDlg').showModal()};
@@ -196,17 +207,23 @@ $('sWipe').onclick=()=>{if($('sWipe').textContent==='Erase all'){$('sWipe').text
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const isAV=s=>/\.(DEX|FRK|LON|PAR|AMS|STO|CPH|HEL|MIL|SWX)$/.test(s);
 const getJSON=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===429?'rate limit':r.status===401||r.status===403?'key refused':'HTTP '+r.status);return r.json()};
-$('refresh').onclick=async()=>{
-  if(!navigator.onLine)return msg('You are offline.');
-  $('refresh').disabled=true;$('refresh').textContent='Refreshing…';msg('');
+let busy=false;
+const refresh=async silent=>{
+  if(busy)return;
+  if(!navigator.onLine){if(!silent)msg('You are offline.');return}
+  busy=true;$('refresh').disabled=true;$('refresh').textContent='Refreshing…';msg('');
   const skipped=[];let done=0;
   try{
     const curs=[...new Set(S.holdings.map(h=>h.cur).filter(c=>c!=='DKK'))];
     if(curs.length){
-      let fx=null;
-      for(const base of ['https://api.frankfurter.dev/v1/latest','https://api.frankfurter.app/latest']){
-        try{fx=await getJSON(base+'?from=DKK&to='+curs.join(','));break}catch(e){}}
-      if(fx&&fx.rates)for(const c of curs){const r=fx.rates[c];if(ok(r))S.fx[c]=1/r}else skipped.push('exchange rates');
+      // last two ECB fixes: today's rate for value, the one before for the day change
+      let fx=null;const from=new Date(Date.now()-10*864e5).toISOString().slice(0,10);
+      for(const base of ['https://api.frankfurter.dev/v1/','https://api.frankfurter.app/']){
+        try{fx=await getJSON(base+from+'..?from=DKK&to='+curs.join(','));break}catch(e){}}
+      const days=fx&&fx.rates?Object.keys(fx.rates).sort():[];
+      if(days.length){const now=fx.rates[days.at(-1)],pre=fx.rates[days.at(-2)]||now;S.fxPrev={...(S.fxPrev||{})};
+        for(const c of curs){if(ok(now[c]))S.fx[c]=1/now[c];if(ok(pre[c]))S.fxPrev[c]=1/pre[c]}}
+      else skipped.push('exchange rates');
     }
     const auto=S.holdings.filter(h=>h.sym);
     const fh=auto.filter(h=>!isAV(h.sym)),av=auto.filter(h=>isAV(h.sym));
@@ -233,12 +250,17 @@ $('refresh').onclick=async()=>{
     }
     S.updated=new Date().toISOString();save();render();
     const manual=S.holdings.filter(h=>!h.sym).map(h=>h.name);
+    if(silent&&!skipped.length)return;
     msg([done+' of '+auto.length+' prices updated.',skipped.length?'Not updated: '+skipped.join(', ')+'.':'',manual.length?'No price symbol for '+manual.join(', ')+'; tap to add one.':''].filter(Boolean).join(' '));
   }catch(e){msg('Refresh failed: '+e.message)}
-  finally{$('refresh').disabled=false;$('refresh').textContent='Refresh prices'}
+  finally{busy=false;$('refresh').disabled=false;$('refresh').textContent='Refresh prices'}
 };
+$('refresh').onclick=()=>refresh(false);
+// refresh by itself on open, at most every 30 minutes
+const maybeAuto=()=>{if(document.visibilityState==='visible'&&S.holdings.some(h=>h.sym)&&(S.key||S.avKey)&&(!S.updated||Date.now()-new Date(S.updated)>30*6e4))refresh(true)};
+document.addEventListener('visibilitychange',maybeAuto);
 
-render();
+render();maybeAuto();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
