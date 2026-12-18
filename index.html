@@ -91,7 +91,7 @@ footer{padding-block:20px 44px}
   <div class="two"><label>Shares<input id="hN" type="number" step="any" min="0" required inputmode="decimal"></label>
   <label>Currency<select id="hCur"><option>USD</option><option>EUR</option><option>DKK</option><option>GBP</option><option>SEK</option><option>NOK</option></select></label></div>
   <label>Total paid in kr <span class="hint">incl. fees, for P/L</span><input id="hPaid" type="number" step="any" min="0" inputmode="decimal"></label>
-  <label>Price symbol <span class="hint">US ticker for auto prices (e.g. NVDA, BRK.B). Leave empty to set the price by hand</span><input id="hSym" autocomplete="off" autocapitalize="characters"></label>
+  <label>Price symbol <span class="hint">US ticker (NVDA, BRK.B) uses Finnhub. Xetra .DEX or Frankfurt .FRK (WEBN.DEX) uses Alpha Vantage. Empty = set by hand</span><input id="hSym" autocomplete="off" autocapitalize="characters"></label>
   <label>Price now <span class="hint">in its currency</span><input id="hPrice" type="number" step="any" min="0" inputmode="decimal"></label>
   <div class="acts"><button class="save" type="submit">Save</button><button class="ghost" type="button" id="hCancel">Cancel</button><button class="warn" type="button" id="hDel">Delete</button></div>
 </form></dialog>
@@ -99,6 +99,7 @@ footer{padding-block:20px 44px}
   <h2>Settings</h2>
   <label>Cash in kr<input id="sCash" type="number" step="any" min="0" inputmode="decimal"></label>
   <label>Finnhub API key <span class="hint">free at finnhub.io, stays on this phone</span><input id="sKey" autocomplete="off" spellcheck="false"></label>
+  <label>Alpha Vantage API key <span class="hint">free at alphavantage.co, for European listings</span><input id="sAv" autocomplete="off" spellcheck="false"></label>
   <div class="acts"><button class="save" type="submit">Save</button><button class="ghost" type="button" id="sCancel">Close</button></div>
   <h2 style="margin-top:26px">Backup</h2>
   <p class="soft small">Your data lives only on this phone. Copy a backup now and then.</p>
@@ -122,14 +123,14 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 // ---- storage (this phone only) ----
 const KEY='portfolio.v1';
-const blank=()=>({holdings:[],cash:0,fx:{DKK:1},updated:null,key:''});
+const blank=()=>({holdings:[],cash:0,fx:{DKK:1},updated:null,key:'',avKey:''});
 let S=blank();
 try{const raw=localStorage.getItem(KEY);if(raw)S={...blank(),...JSON.parse(raw)}}catch(e){msg('Could not read saved data on this phone.')}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg('Could not save on this phone: '+e.message)}};
 const clean=d=>{ // validates an import
   if(!d||!Array.isArray(d.holdings))throw new Error('Not a portfolio backup');
   const num=v=>ok(+v)?+v:null;
-  return{...blank(),cash:+d.cash>=0?+d.cash:0,fx:{DKK:1,...(d.fx||{})},updated:d.updated||null,key:typeof d.key==='string'?d.key:S.key,
+  return{...blank(),cash:+d.cash>=0?+d.cash:0,fx:{DKK:1,...(d.fx||{})},updated:d.updated||null,key:typeof d.key==='string'?d.key:S.key,avKey:typeof d.avKey==='string'?d.avKey:S.avKey,
     holdings:d.holdings.map(h=>({id:String(h.id||uid()),name:String(h.name||'?').slice(0,40),cur:String(h.cur||'USD').toUpperCase().slice(0,3),n:+h.n||0,
       paid:num(h.paid),sym:h.sym?String(h.sym).toUpperCase().slice(0,15):'',price:num(h.price),prev:num(h.prev),priceAt:h.priceAt||null}))};
 };
@@ -184,14 +185,15 @@ $('hDel').onclick=()=>{if($('hDel').textContent==='Delete'){$('hDel').textConten
   S.holdings=S.holdings.filter(x=>x.id!==editing.id);save();render();$('hDlg').close()};
 
 // ---- settings ----
-const openS=()=>{$('sCash').value=+S.cash||0;$('sKey').value=S.key||'';$('sImport').value='';$('sWipe').textContent='Erase all';$('sDlg').showModal()};
+const openS=()=>{$('sCash').value=+S.cash||0;$('sKey').value=S.key||'';$('sAv').value=S.avKey||'';$('sImport').value='';$('sWipe').textContent='Erase all';$('sDlg').showModal()};
 $('gear').onclick=openS;$('sCancel').onclick=()=>$('sDlg').close();
-$('sForm').onsubmit=e=>{e.preventDefault();const c=parseFloat($('sCash').value);S.cash=c>=0?c:0;S.key=$('sKey').value.trim();save();render();$('sDlg').close()};
-$('sExport').onclick=async()=>{const {key,...rest}=S;try{await navigator.clipboard.writeText(JSON.stringify(rest));$('sExport').textContent='Copied (without your key)'}catch(e){$('sImport').value=JSON.stringify(rest);$('sExport').textContent='Copy it from the box below'}};
+$('sForm').onsubmit=e=>{e.preventDefault();const c=parseFloat($('sCash').value);S.cash=c>=0?c:0;S.key=$('sKey').value.trim();S.avKey=$('sAv').value.trim();save();render();$('sDlg').close()};
+$('sExport').onclick=async()=>{const {key,avKey,...rest}=S;try{await navigator.clipboard.writeText(JSON.stringify(rest));$('sExport').textContent='Copied (without your keys)'}catch(e){$('sImport').value=JSON.stringify(rest);$('sExport').textContent='Copy it from the box below'}};
 $('sDoImport').onclick=()=>{try{S=clean(JSON.parse($('sImport').value));save();render();$('sDlg').close();msg('Backup imported.')}catch(e){$('sDoImport').textContent='That isn\'t a valid backup'}};
 $('sWipe').onclick=()=>{if($('sWipe').textContent==='Erase all'){$('sWipe').textContent='Tap again to erase everything';return}S=blank();save();render();$('sDlg').close()};
 
 // ---- prices ----
+const isAV=s=>/\.(DEX|FRK|LON|PAR|AMS|STO|CPH|HEL|MIL|SWX)$/.test(s);
 const getJSON=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===429?'rate limit':r.status===401||r.status===403?'key refused':'HTTP '+r.status);return r.json()};
 $('refresh').onclick=async()=>{
   if(!navigator.onLine)return msg('You are offline.');
@@ -206,17 +208,28 @@ $('refresh').onclick=async()=>{
       if(fx&&fx.rates)for(const c of curs){const r=fx.rates[c];if(ok(r))S.fx[c]=1/r}else skipped.push('exchange rates');
     }
     const auto=S.holdings.filter(h=>h.sym);
-    if(auto.length&&!S.key)skipped.push('auto prices (no Finnhub key in Settings)');
-    else for(const h of auto){
+    const fh=auto.filter(h=>!isAV(h.sym)),av=auto.filter(h=>isAV(h.sym));
+    if(fh.length&&!S.key)skipped.push(fh.map(h=>h.name).join(', ')+' (no Finnhub key in Settings)');
+    else for(const h of fh){
       try{const q=await getJSON('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(h.sym)+'&token='+encodeURIComponent(S.key));
         if(!ok(q.c)){skipped.push(h.name);continue}
         if(ok(h.price)&&(q.c>h.price*3||q.c<h.price/3)){skipped.push(h.name+' (price looked wrong)');continue}
         h.price=q.c;h.prev=ok(q.pc)?q.pc:null;h.priceAt=q.t?new Date(q.t*1000).toISOString():new Date().toISOString();done++}
       catch(e){skipped.push(h.name+(e.message==='key refused'?' (key refused)':''));if(e.message==='key refused'||e.message==='rate limit')break}
     }
+    if(av.length&&!S.avKey)skipped.push(av.map(h=>h.name).join(', ')+' (no Alpha Vantage key in Settings)');
+    else for(const h of av){
+      try{const r=await getJSON('https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol='+encodeURIComponent(h.sym)+'&apikey='+encodeURIComponent(S.avKey));
+        if(r.Note||r.Information){skipped.push(av.slice(av.indexOf(h)).map(x=>x.name).join(', ')+' (Alpha Vantage daily limit reached)');break}
+        const q=r['Global Quote']||{},c=parseFloat(q['05. price']),pc=parseFloat(q['08. previous close']);
+        if(!ok(c)){skipped.push(h.name+' (symbol '+h.sym+' not found)');continue}
+        if(ok(h.price)&&(c>h.price*3||c<h.price/3)){skipped.push(h.name+' (price looked wrong)');continue}
+        h.price=c;h.prev=ok(pc)?pc:null;h.priceAt=/^\d{4}-\d\d-\d\d$/.test(q['07. latest trading day']||'')?q['07. latest trading day']+'T17:30:00Z':new Date().toISOString();done++}
+      catch(e){skipped.push(h.name);}
+    }
     S.updated=new Date().toISOString();save();render();
     const manual=S.holdings.filter(h=>!h.sym).map(h=>h.name);
-    msg([skipped.length?'Could not update: '+skipped.join(', ')+'.':'',manual.length?'Set by hand: '+manual.join(', ')+'.':''].filter(Boolean).join(' '));
+    msg([done+' of '+auto.length+' prices updated.',skipped.length?'Not updated: '+skipped.join(', ')+'.':'',manual.length?'No price symbol for '+manual.join(', ')+'; tap to add one.':''].filter(Boolean).join(' '));
   }catch(e){msg('Refresh failed: '+e.message)}
   finally{$('refresh').disabled=false;$('refresh').textContent='Refresh prices'}
 };
