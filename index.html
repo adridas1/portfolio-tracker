@@ -193,6 +193,7 @@ $('sDoImport').onclick=()=>{try{S=clean(JSON.parse($('sImport').value));save();r
 $('sWipe').onclick=()=>{if($('sWipe').textContent==='Erase all'){$('sWipe').textContent='Tap again to erase everything';return}S=blank();save();render();$('sDlg').close()};
 
 // ---- prices ----
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const isAV=s=>/\.(DEX|FRK|LON|PAR|AMS|STO|CPH|HEL|MIL|SWX)$/.test(s);
 const getJSON=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===429?'rate limit':r.status===401||r.status===403?'key refused':'HTTP '+r.status);return r.json()};
 $('refresh').onclick=async()=>{
@@ -218,9 +219,12 @@ $('refresh').onclick=async()=>{
       catch(e){skipped.push(h.name+(e.message==='key refused'?' (key refused)':''));if(e.message==='key refused'||e.message==='rate limit')break}
     }
     if(av.length&&!S.avKey)skipped.push(av.map(h=>h.name).join(', ')+' (no Alpha Vantage key in Settings)');
-    else for(const h of av){
-      try{const r=await getJSON('https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol='+encodeURIComponent(h.sym)+'&apikey='+encodeURIComponent(S.avKey));
-        if(r.Note||r.Information){skipped.push(av.slice(av.indexOf(h)).map(x=>x.name).join(', ')+' (Alpha Vantage daily limit reached)');break}
+    else for(const [i,h] of av.entries()){
+      try{if(i)await wait(1500); // free tier: about 1 request per second
+        const url='https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol='+encodeURIComponent(h.sym)+'&apikey='+encodeURIComponent(S.avKey);
+        let r=await getJSON(url);
+        if((r.Note||r.Information)&&/second|sparingly|burst/i.test(r.Note||r.Information)){await wait(2500);r=await getJSON(url)}
+        if(r.Note||r.Information){const t=String(r.Note||r.Information);skipped.push(av.slice(i).map(x=>x.name).join(', ')+(/day|daily/i.test(t)?' (Alpha Vantage daily limit reached)':' (Alpha Vantage: '+t.slice(0,140)+')'));break}
         const q=r['Global Quote']||{},c=parseFloat(q['05. price']),pc=parseFloat(q['08. previous close']);
         if(!ok(c)){skipped.push(h.name+' (symbol '+h.sym+' not found)');continue}
         if(ok(h.price)&&(c>h.price*3||c<h.price/3)){skipped.push(h.name+' (price looked wrong)');continue}
